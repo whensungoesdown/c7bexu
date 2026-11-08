@@ -32,7 +32,7 @@ wire stall_ifu;
 wire stall_reg_mw;
 
 reg lsu_vld_e;
-reg lsu_except_ale_ls1;
+reg lsu_except_ale_e;
 reg lsu_except_buserr_ls3;
 reg lsu_except_ecc_ls3;
 reg lsu_except_tlb_related_ls2;   // Combined TLB exception (TLBR/PIL/PIS/PPI/PME)
@@ -44,9 +44,9 @@ reg div_complete_m;
 reg tlb_vld_e;
 
 // Signals for dbar/ibar/sc
-reg lsu_ecl_ibar_fin;
-reg lsu_ecl_dbar_fin;
-reg lsu_ecl_sc_fin;
+reg lsu_ecl_ibar_fin_e;
+reg lsu_ecl_dbar_fin_e;
+reg lsu_ecl_sc_fin_e;
 
 c7bexu_ecl dut (
     .clk(clk),
@@ -54,7 +54,7 @@ c7bexu_ecl dut (
     .stall_ifu(stall_ifu),
     .stall_reg_mw(stall_reg_mw),
     .lsu_vld_e(lsu_vld_e),
-    .lsu_except_ale_ls1(lsu_except_ale_ls1),
+    .lsu_except_ale_e(lsu_except_ale_e),
     .lsu_except_buserr_ls3(lsu_except_buserr_ls3),
     .lsu_except_ecc_ls3(lsu_except_ecc_ls3),
     .lsu_except_tlb_related_ls2(lsu_except_tlb_related_ls2),
@@ -63,9 +63,9 @@ c7bexu_ecl dut (
     .csr_vld_e(csr_vld_e),
     .div_vld_e(div_vld_e),
     .div_complete_m(div_complete_m),
-    .lsu_ecl_ibar_fin(lsu_ecl_ibar_fin),
-    .lsu_ecl_dbar_fin(lsu_ecl_dbar_fin),
-    .lsu_ecl_sc_fin(lsu_ecl_sc_fin),
+    .lsu_ecl_ibar_fin_e(lsu_ecl_ibar_fin_e),
+    .lsu_ecl_dbar_fin_e(lsu_ecl_dbar_fin_e),
+    .lsu_ecl_sc_fin_e(lsu_ecl_sc_fin_e),
     .tlb_vld_e(tlb_vld_e)
 );
 
@@ -75,7 +75,7 @@ c7bexu_ecl dut (
 task init_signals;
 begin
     lsu_vld_e = 0;
-    lsu_except_ale_ls1 = 0;
+    lsu_except_ale_e = 0;
     lsu_except_buserr_ls3 = 0;
     lsu_except_ecc_ls3 = 0;
     lsu_except_tlb_related_ls2 = 0;
@@ -84,9 +84,9 @@ begin
     csr_vld_e = 0;
     div_vld_e = 0;
     div_complete_m = 0;
-    lsu_ecl_ibar_fin = 0;
-    lsu_ecl_dbar_fin = 0;
-    lsu_ecl_sc_fin = 0;
+    lsu_ecl_ibar_fin_e = 0;
+    lsu_ecl_dbar_fin_e = 0;
+    lsu_ecl_sc_fin_e = 0;
     tlb_vld_e = 0;
 end
 endtask
@@ -170,9 +170,9 @@ begin
     lsu_vld_e = 1;
     @(posedge clk);
     lsu_vld_e = 0;
-    lsu_except_ale_ls1 = 1;
+    lsu_except_ale_e = 1;
     @(posedge clk);
-    lsu_except_ale_ls1 = 0;
+    lsu_except_ale_e = 0;
     #10;
     // Stall should be de-asserted after LSU exception
     if (stall_ifu === 1'b0) begin
@@ -224,9 +224,9 @@ begin
     lsu_vld_e = 1;
     @(posedge clk);
     lsu_vld_e = 0;
-    lsu_ecl_sc_fin = 1;
+    lsu_ecl_sc_fin_e = 1;
     @(posedge clk);
-    lsu_ecl_sc_fin = 0;
+    lsu_ecl_sc_fin_e = 0;
     #10;
     if (stall_ifu === 1'b0) begin
         $display("Test 6: LSU SC finish end stall_ifu  -> PASS");

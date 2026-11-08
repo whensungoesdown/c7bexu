@@ -58,7 +58,7 @@ instantiated inside c7bexu.
 | Stage | Where | What happens |
 |---|---|---|
 | D | `ifu_exu_*_d` | RF read, CSR read (`csr_raddr_d`), issue decision, interrupt insertion |
-| E | `*_e` | Bypass, ALU, branch resolve, MUL/DIV start, LSU ls1, TLB op decode |
+| E | `*_e` | Bypass, ALU, branch resolve, MUL/DIV start, LSU E stage (address, ALE, LL/SC, barriers), TLB op decode |
 | M | `*_m` | Result mux `rd_data_m`, CSR write, MUL result, DIV result, LSU data, LSU exception merge |
 | W | `*_w` | RF write, exception/ertn commit to CSR, redirect to IFU |
 
@@ -66,8 +66,9 @@ The LSU has its own stages:
 
 | LSU stage | Relative to EXU | Seen by EXU |
 |---|---|---|
-| ls1 | same cycle as E | `lsu_except_ale_ls1`, `lsu_ecl_ibar_fin`, `lsu_ecl_dbar_fin`, `lsu_ecl_sc_fin_ls1` |
-| ls2 | E+1 on; BIU request from `lsu_valid_ls2_dly1`, so `lsu_biu_rd/wr_req` at E+3 at the earliest | `lsu_except_{tlbr,pil,pis,ppi,pme}_ls2` |
+| E | same cycle as EXU E (`_e` wires) | `lsu_except_ale_e`, `lsu_ecl_ibar_fin_e`, `lsu_ecl_dbar_fin_e`, `lsu_ecl_sc_fin_e`, `lsu_csr_llb_set_e/clr_e` |
+| ls1 | E+1, E registered; DTLB search | - |
+| ls2 | E+2 on; DTLB result, BIU request from `lsu_valid_ls2`, so `lsu_biu_rd/wr_req` at E+3 at the earliest | `lsu_except_{tlbr,pil,pis,ppi,pme}_ls2` |
 | ls3 | BIU response | `lsu_data_vld_ls3`, `lsu_wr_fin_ls3`, `lsu_except_buserr_ls3` |
 
 While the LSU works, the load/store waits in M with M/W held, and
@@ -162,9 +163,9 @@ exception case). Reads of r0 return 0.
 | TLB | `tlb_vld_e` | fixed | `tlb_vld_e \| tlb_stall_q` (2 cycles) | - |
 
 ```verilog
-lsu_end = lsu_except_ale_ls1 | lsu_data_valid_ls3 | lsu_wr_fin_ls3
+lsu_end = lsu_except_ale_e | lsu_data_valid_ls3 | lsu_wr_fin_ls3
         | lsu_except_buserr_ls3 | lsu_except_tlb_related_ls2
-        | lsu_ecl_ibar_fin | lsu_ecl_dbar_fin | lsu_ecl_sc_fin;
+        | lsu_ecl_ibar_fin_e | lsu_ecl_dbar_fin_e | lsu_ecl_sc_fin_e;
 ```
 
 The `lsu_except_tlb_related_ls2` input of `c7bexu_ecl` is connected to
@@ -194,7 +195,7 @@ stall_reg_mw   : __-----_      (= stall_q & ~end)
 ## Flush
 
 ```verilog
-flush = lsu_except_ale_ls1 | exc_vld_e | exc_vld_m | exc_vld_w
+flush = lsu_except_ale_e | exc_vld_e | exc_vld_m | exc_vld_w
       | ertn_vld_e | ertn_vld_m | ertn_vld_w
       | bru_branch_e | bru_branch_m | bru_branch_w;
 ```
@@ -220,7 +221,7 @@ exc_vld_merge_m = exc_vld_m | lsu_except_ale_m | lsu_except_buserr_ls3
 exc_*_w    <= *_merge_m;
 ```
 
-LSU exceptions join at M. `lsu_except_ale_m` is `lsu_except_ale_ls1`
+LSU exceptions join at M. `lsu_except_ale_m` is `lsu_except_ale_e`
 one cycle later; the others are used in the cycle they occur.
 
 | Priority | Condition | exc_code | BADV |
@@ -443,7 +444,7 @@ stall_reg_mw     0      1      1      1      0
   `exc_vld_e`, and `exc_vld_merge_m` / `exc_vld_w` are 0 when it
   reaches M. So it writes the RF and performs its LSU/CSR/branch
   action.
-- **ALE.** `lsu_except_ale_ls1` is in `flush` at E, but
+- **ALE.** `lsu_except_ale_e` is in `flush` at E, but
   `lsu_except_ale_m` is not (c7bexu.v:966), and the stall ends at ls1.
   In E+1 nothing blocks issue, and `exc_vld_w` comes only in E+2. An
   instruction at D in E+1 behaves as in the bus-error case. Whether the

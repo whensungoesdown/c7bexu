@@ -172,7 +172,7 @@ module top_tb;
     wire [31:0]      alu_res_m;
     wire [31:0]      lsu_data_ls3;
     wire             lsu_data_vld_ls3;
-    wire             lsu_except_ale_ls1;
+    wire             lsu_except_ale_e;
     wire             lsu_except_buserr_ls3;
     wire             lsu_except_ecc_ls3;
     
@@ -354,7 +354,7 @@ module top_tb;
     assign alu_res_m = u_dut.alu_res_m;
     assign lsu_data_ls3 = u_dut.lsu_data_ls3;
     assign lsu_data_vld_ls3 = u_dut.lsu_data_vld_ls3;
-    assign lsu_except_ale_ls1 = u_dut.lsu_except_ale_ls1;
+    assign lsu_except_ale_e = u_dut.lsu_except_ale_e;
     assign lsu_except_buserr_ls3 = u_dut.lsu_except_buserr_ls3;
     assign lsu_except_ecc_ls3 = u_dut.lsu_except_ecc_ls3;
     
@@ -702,7 +702,7 @@ module top_tb;
         
         @(posedge clk);
 
-        if (lsu_except_ale_ls1) begin
+        if (lsu_except_ale_e) begin
             $display("ALE detected at time %0t", $time);
         end
 

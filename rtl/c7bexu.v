@@ -439,9 +439,9 @@ module c7bexu (
    wire lsu_data_vld_ls3;
    wire [31:0] lsu_data_ls3;
    wire lsu_wr_fin_ls3;
-   wire lsu_except_ale_ls1;
+   wire lsu_except_ale_e;
    wire lsu_except_ale_m;
-   wire [31:0] lsu_except_ale_badv_ls1;
+   wire [31:0] lsu_except_ale_badv_e;
    wire [31:0] lsu_except_ale_badv_m;
    wire lsu_except_buserr_ls3;
    wire [31:0] lsu_except_buserr_badv_ls3;
@@ -459,14 +459,14 @@ module c7bexu (
 
    wire lsu_except_tlb_related_ls2;
 
-   wire lsu_ecl_ibar_fin;
-   wire lsu_ecl_dbar_fin;
-   wire lsu_ecl_sc_fin_ls1; // equals to _e
+   wire lsu_ecl_ibar_fin_e;
+   wire lsu_ecl_dbar_fin_e;
+   wire lsu_ecl_sc_fin_e;
    wire lsu_sc_fin_m;
 
    wire lsu_sc;
-   wire lsu_csr_llb_set;
-   wire lsu_csr_llb_clr;
+   wire lsu_csr_llb_set_e;
+   wire lsu_csr_llb_clr_e;
    wire csr_lsu_llb;
 
    assign lsu_base_e = rs1_data_byp_e;
@@ -489,8 +489,8 @@ module c7bexu (
       .lsu_ecl_data_valid_ls3          (lsu_data_vld_ls3),
       .lsu_ecl_data_ls3                (lsu_data_ls3),
       .lsu_ecl_wr_fin_ls3              (lsu_wr_fin_ls3),      
-      .lsu_ecl_except_ale_ls1          (lsu_except_ale_ls1),
-      .lsu_ecl_except_ale_badv_ls1     (lsu_except_ale_badv_ls1),
+      .lsu_ecl_except_ale_e          (lsu_except_ale_e),
+      .lsu_ecl_except_ale_badv_e     (lsu_except_ale_badv_e),
       .lsu_ecl_except_buserr_ls3       (lsu_except_buserr_ls3),
       .lsu_ecl_except_ecc_ls3          (lsu_except_ecc_ls3),
       .lsu_ecl_except_buserr_badv_ls3  (lsu_except_buserr_badv_ls3),
@@ -505,13 +505,13 @@ module c7bexu (
       .lsu_except_pme_ls2              (lsu_except_pme_ls2),
       .lsu_except_pme_badv_ls2         (lsu_except_pme_badv_ls2),
 
-      .lsu_ecl_ibar_fin                (lsu_ecl_ibar_fin),
-      .lsu_ecl_dbar_fin                (lsu_ecl_dbar_fin),
-      .lsu_ecl_sc_fin_ls1              (lsu_ecl_sc_fin_ls1),
+      .lsu_ecl_ibar_fin_e                (lsu_ecl_ibar_fin_e),
+      .lsu_ecl_dbar_fin_e                (lsu_ecl_dbar_fin_e),
+      .lsu_ecl_sc_fin_e              (lsu_ecl_sc_fin_e),
 
       .lsu_sc                          (lsu_sc),
-      .lsu_csr_llb_set                 (lsu_csr_llb_set),
-      .lsu_csr_llb_clr                 (lsu_csr_llb_clr),
+      .lsu_csr_llb_set_e                 (lsu_csr_llb_set_e),
+      .lsu_csr_llb_clr_e                 (lsu_csr_llb_clr_e),
 
       .csr_lsu_llb                     (csr_lsu_llb),
 
@@ -760,8 +760,8 @@ module c7bexu (
       .ecl_csr_excsubcode_w            (exc_subcode_w),
       .ifu_exu_pc_w                    (pc_w),
       .ecl_csr_ertn_w                  (ertn_vld_w),
-      .lsu_csr_llb_set                 (lsu_csr_llb_set),
-      .lsu_csr_llb_clr                 (lsu_csr_llb_clr),
+      .lsu_csr_llb_set_e                 (lsu_csr_llb_set_e),
+      .lsu_csr_llb_clr_e                 (lsu_csr_llb_clr_e),
 
       .csr_lsu_llb                     (csr_lsu_llb),
       .csr_ecl_crmd_ie                 (csr_crmd_ie),
@@ -958,16 +958,16 @@ module c7bexu (
    wire stall_ifu;
    wire stall_reg_mw;
    
-   // Because lsu_except_ale_ls1 merge into exc_vld_m at _m, therefore, ale
+   // Because lsu_except_ale_e merge into exc_vld_m at _m, therefore, ale
    // exception at _e also need to flush
-   //assign flush = lsu_except_ale_ls1 | lsu_except_tlbr_ls2 | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
-   //assign flush = lsu_except_ale_ls1 | lsu_except_tlb_related_ls2 | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
+   //assign flush = lsu_except_ale_e | lsu_except_tlbr_ls2 | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
+   //assign flush = lsu_except_ale_e | lsu_except_tlb_related_ls2 | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
 
    // lsu_except_tlb_related_ls2, adding this, there will be a long path,
    // staring from dtlb vppn_g to flush, then to ifu:exc_vld 
    // Since dtlb exceptions happen only on LSU, the IFU is already stalled.
    // Maybe should let the exc_vld_w does its job.
-   assign flush = lsu_except_ale_ls1 | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
+   assign flush = lsu_except_ale_e | exc_vld_e | exc_vld_m | exc_vld_w | ertn_vld_e | ertn_vld_m | ertn_vld_w | bru_branch_e | bru_branch_m | bru_branch_w;
 
    assign exu_ifu_stall = stall_ifu;
 
@@ -979,7 +979,7 @@ module c7bexu (
       .stall_reg_mw                    (stall_reg_mw),
 
       .lsu_vld_e                       (lsu_vld_e),
-      .lsu_except_ale_ls1              (lsu_except_ale_ls1),
+      .lsu_except_ale_e              (lsu_except_ale_e),
       .lsu_except_buserr_ls3           (lsu_except_buserr_ls3),
       .lsu_except_ecc_ls3              (lsu_except_ecc_ls3),
       //.lsu_except_tlbr_ls2             (lsu_except_tlbr_ls2),
@@ -988,9 +988,9 @@ module c7bexu (
       .lsu_data_valid_ls3              (lsu_data_vld_ls3),
       .lsu_wr_fin_ls3                  (lsu_wr_fin_ls3),
 
-      .lsu_ecl_ibar_fin                (lsu_ecl_ibar_fin),
-      .lsu_ecl_dbar_fin                (lsu_ecl_dbar_fin),
-      .lsu_ecl_sc_fin                  (lsu_ecl_sc_fin_ls1),
+      .lsu_ecl_ibar_fin_e                (lsu_ecl_ibar_fin_e),
+      .lsu_ecl_dbar_fin_e                (lsu_ecl_dbar_fin_e),
+      .lsu_ecl_sc_fin_e                  (lsu_ecl_sc_fin_e),
 
       .csr_vld_e                       (csr_vld_e),  // stall two cycles will be engough
 
@@ -1329,19 +1329,19 @@ module c7bexu (
 
    // e equvalent to ls1, for lsu instructions that raise ale, lsu will not stall 
    dff_ns #(1) lsu_except_ale_m_reg (
-      .din (lsu_except_ale_ls1),
+      .din (lsu_except_ale_e),
       .clk (clk),
       //.en  (reg_en_m), // ale should not affected by alu stall itself 
       .q   (lsu_except_ale_m));
 
    dff_ns #(32) lsu_except_badv_m_reg (
-      .din (lsu_except_ale_badv_ls1),
+      .din (lsu_except_ale_badv_e),
       .clk (clk),
       .q   (lsu_except_ale_badv_m));
 
    // _ls1 = _e 
    dff_ns #(1) lsu_sc_fin_m_reg (
-      .din (lsu_ecl_sc_fin_ls1),
+      .din (lsu_ecl_sc_fin_e),
       .clk (clk),
       .q   (lsu_sc_fin_m));
 
