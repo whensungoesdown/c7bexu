@@ -200,7 +200,13 @@ module c7bexu (
    wire ext_intr_pulse;
    wire csr_timer_intr;
    wire csr_crmd_ie;
-   wire [12:0] csr_ecfg_lie;   // ECFG.LIE, bit 3 timer, bit 4 external
+   wire [12:0] csr_ecfg_lie;   // ECFG.LIE, bit 3 timer, bit 4 external, bit 5 STB error
+
+   // asynchronous write error of a buffered store, LSU <-> CSR
+   wire        lsu_stb_err;
+   wire        lsu_stb_err_ovf;
+   wire [31:0] lsu_stb_err_vaddr;
+   wire        csr_lsu_stb_err_clr;
 
    // tlb
    wire tlb_vld_e;
@@ -219,6 +225,8 @@ module c7bexu (
    wire [2:0] csr_dmw0_vseg;
    wire [2:0] csr_dmw1_pseg;
    wire [2:0] csr_dmw1_vseg;
+   wire [1:0] csr_dmw0_mat;
+   wire [1:0] csr_dmw1_mat;
 
    wire [18:0] csr_tlbehi_vppn;
 
@@ -300,6 +308,7 @@ module c7bexu (
       // (ECFG.LIE, same bit as ESTAT.IS) enabled
       .ext_intr_sync                   (ext_intr_sync & csr_crmd_ie & csr_ecfg_lie[4]),
       .csr_timer_intr_sync             (csr_timer_intr & csr_crmd_ie & csr_ecfg_lie[3]),
+      .stb_err_intr_sync               (lsu_stb_err & csr_crmd_ie & csr_ecfg_lie[5]),
       .vld_d                           (ifu_exu_vld_d & ~ifu_exu_exc_vld_d & ~flush),
       .ertn_w                          (ertn_vld_w),
 
@@ -510,6 +519,10 @@ module c7bexu (
       .lsu_ecl_sc_fin_e              (lsu_ecl_sc_fin_e),
 
       .lsu_sc                          (lsu_sc),
+      .lsu_stb_err                     (lsu_stb_err),
+      .lsu_stb_err_ovf                 (lsu_stb_err_ovf),
+      .lsu_stb_err_vaddr               (lsu_stb_err_vaddr),
+      .csr_lsu_stb_err_clr             (csr_lsu_stb_err_clr),
       .lsu_csr_llb_set_e                 (lsu_csr_llb_set_e),
       .lsu_csr_llb_clr_e                 (lsu_csr_llb_clr_e),
 
@@ -540,6 +553,8 @@ module c7bexu (
       .csr_lsu_dmw0_vseg               (csr_dmw0_vseg),
       .csr_lsu_dmw1_pseg               (csr_dmw1_pseg),
       .csr_lsu_dmw1_vseg               (csr_dmw1_vseg),
+      .csr_lsu_dmw0_mat                (csr_dmw0_mat),
+      .csr_lsu_dmw1_mat                (csr_dmw1_mat),
 
       .csr_dtlb_tlbehi_vppn            (csr_tlbehi_vppn),
 
@@ -772,6 +787,8 @@ module c7bexu (
       .csr_dmw0_vseg                   (csr_dmw0_vseg), 
       .csr_dmw1_pseg                   (csr_dmw1_pseg), 
       .csr_dmw1_vseg                   (csr_dmw1_vseg), 
+      .csr_dmw0_mat                    (csr_dmw0_mat),
+      .csr_dmw1_mat                    (csr_dmw1_mat),
       .csr_ifu_ic_en                   (csr_ifu_ic_en), 
       .csr_ifu_ic_en_pls               (csr_ifu_ic_en_pls), 
       .csr_ecl_timer_intr              (csr_timer_intr),
@@ -779,6 +796,10 @@ module c7bexu (
 
       .ext_intr_sync                   (ext_intr_sync),
       //.ext_intr_sync                   (pic_csr_ext_intr)
+      .lsu_stb_err                     (lsu_stb_err),
+      .lsu_stb_err_ovf                 (lsu_stb_err_ovf),
+      .lsu_stb_err_vaddr               (lsu_stb_err_vaddr),
+      .csr_lsu_stb_err_clr             (csr_lsu_stb_err_clr),
       
       .csr_tlbehi_vppn                 (csr_tlbehi_vppn),
 

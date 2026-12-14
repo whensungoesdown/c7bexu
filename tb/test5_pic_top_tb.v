@@ -22,6 +22,7 @@ module top_tb;
         .resetn(resetn),
         .ext_intr_sync(ext_intr_sync),
         .csr_timer_intr_sync(csr_timer_intr_sync),
+        .stb_err_intr_sync(1'b0),
         .vld_d(vld_d),
         .ertn_w(ertn_w),
         .pic_csr_ext_intr(pic_csr_ext_intr),

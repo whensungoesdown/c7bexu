@@ -66,7 +66,7 @@ The LSU has its own stages:
 
 | LSU stage | Relative to EXU | Seen by EXU |
 |---|---|---|
-| E | same cycle as EXU E (`_e` wires) | `lsu_except_ale_e`, `lsu_ecl_ibar_fin_e`, `lsu_ecl_dbar_fin_e`, `lsu_ecl_sc_fin_e`, `lsu_csr_llb_set_e/clr_e` |
+| E | same cycle as EXU E (`_e` wires) | `lsu_except_ale_e`, `lsu_ecl_ibar_fin_e`, `lsu_ecl_dbar_fin_e`, `lsu_ecl_sc_fin_e`, `lsu_csr_llb_set_e/clr_e`. With the STB, `lsu_ecl_ibar_fin_e` / `lsu_ecl_dbar_fin_e` come when the STB is empty, which can be after E |
 | ls1 | E+1, E registered; DTLB search | - |
 | ls2 | E+2 on; DTLB result, BIU request from `lsu_valid_ls2`, so `lsu_biu_rd/wr_req` at E+3 at the earliest | `lsu_except_{tlbr,pil,pis,ppi,pme}_ls2` |
 | ls3 | BIU response | `lsu_data_vld_ls3`, `lsu_wr_fin_ls3`, `lsu_except_buserr_ls3` |
@@ -247,6 +247,8 @@ and `exu_ifu_isr_addr = (exc_code_w == 6'h3f) ? tlbrentry : eentry`.
 `ext_intr` passes through `intr_sync` (2 flip-flops) and becomes
 `ext_intr_sync`, which also goes to `c7bcsr` directly. `pic` inputs are
 `ext_intr_sync & crmd_ie & ecfg_lie[4]`, `csr_timer_intr & crmd_ie & ecfg_lie[3]`,
+`lsu_stb_err & crmd_ie & ecfg_lie[5]` (store buffer write error, a level that
+stays until software clears it through the STBERR CSR),
 `vld_d = ifu_exu_vld_d & ~ifu_exu_exc_vld_d & ~flush`, and
 `ertn_w = ertn_vld_w`. Each source has an in-progress flag:
 
