@@ -652,44 +652,36 @@ module c7bexu (
 
 
    // mul
+   // Pipelined: mul_vld_e starts the multiply in E; the operands are captured
+   // at the end of E, the partial products at the end of the next cycle, and
+   // mul_res_m is valid in the cycle mul_done is high (two cycles after E).
+   // The ECL holds the IFU and M/W while it runs (see c7bexu_ecl).
    wire mul_vld_e;
    wire mul_vld_m;
-   wire [31:0] mul_a_e;
-   wire [31:0] mul_b_e;
+   wire mul_done;
    wire [31:0] mul_res_m;
-   wire [63:0] mul_a_64_e;
-   wire [63:0] mul_b_64_e;
    wire [63:0] mul_res_64_m;
    wire mul_signed_e;
    wire mul_double_e;
    wire mul_hi_e;
    wire mul_short_e;
 
-   assign mul_a_e = rs1_data_byp_e;
-   assign mul_b_e = rs2_data_byp_e;
-   assign mul_a_64_e = {32'b0, mul_a_e};
-   assign mul_b_64_e = {32'b0, mul_b_e};
    assign mul_res_m = mul_res_64_m[31:0];
 
-   mul64x64 u_mul(
+   mul u_mul(
       .clk                             (clk),
       .rstn                            (resetn),
 
       .mul_validin                     (mul_vld_e),
-      .ex2_allowin                     (1'b1),
-      .mul_validout                    (),
-      .ex1_readygo                     (1'b1),
-      .ex2_readygo                     (1'b1),
-
-      .opa                             (mul_a_64_e),
-      .opb                             (mul_b_64_e),
+      .opa                             (rs1_data_byp_e),
+      .opb                             (rs2_data_byp_e),
       .mul_signed                      (mul_signed_e),
-      .mul64                           (mul_double_e),
+      .mul_double                      (mul_double_e),
       .mul_hi                          (mul_hi_e),
       .mul_short                       (mul_short_e),
 
       .mul_res_out                     (mul_res_64_m),
-      .mul_ready                       ()
+      .mul_done                        (mul_done)
    );
 
 
@@ -1017,6 +1009,9 @@ module c7bexu (
 
       .div_vld_e                       (div_vld_e),
       .div_complete_m                  (div_complete_m),
+
+      .mul_vld_e                       (mul_vld_e),
+      .mul_complete_m                  (mul_done),
 
       .tlb_vld_e                       (tlb_vld_e) // stall two cycles: tlbsrch takes the search port, then writes TLBIDX in M
    );
@@ -1418,9 +1413,11 @@ module c7bexu (
       .clk (clk),
       .q   (mul_vld_e));
 
-   dff_ns #(1) mul_vld_m_reg (
+   // held while the multiplier is computing (reg_en_e = ~stall_reg_mw)
+   dffe_ns #(1) mul_vld_m_reg (
       .din (mul_vld_e),
       .clk (clk),
+      .en  (reg_en_e),
       .q   (mul_vld_m));
 
    dff_ns #(1) mul_signed_e_reg (

@@ -23,6 +23,9 @@ module c7bexu_ecl (
    input              div_vld_e,
    input              div_complete_m,
 
+   input              mul_vld_e,
+   input              mul_complete_m,
+
    input              tlb_vld_e
 );
 
@@ -111,6 +114,29 @@ module c7bexu_ecl (
    assign div_stall_reg_mw = div_stall_q & ~div_end; 
 
 
+   // mul: pipelined, fixed 2-cycle stall. mul_vld_e starts it in E (operands
+   // are captured at the end of E). mul_complete_m (mul_done) is high in the
+   // second cycle, when the multiplier's result is in rd_data_m.
+   wire mul_stall_ifu;
+   wire mul_stall_reg_mw;
+   wire mul_stall_in;
+   wire mul_stall_q;
+
+   wire mul_bgn = mul_vld_e;
+   wire mul_end = mul_complete_m;
+
+   assign mul_stall_in = (~mul_end) & (mul_bgn | mul_stall_q);
+
+   dffrl_ns #(1) mul_stall_reg (
+      .din   (mul_stall_in),
+      .clk   (clk),
+      .rst_l (resetn),
+      .q     (mul_stall_q));
+
+   assign mul_stall_ifu = mul_stall_in;
+   assign mul_stall_reg_mw = mul_stall_q & ~mul_end;
+
+
    // TLB instructions stall IFU for 2 cycles.
    // Cycle 1 (E) lets TLBSRCH take the TLB search port. TLBSRCH writes its
    // result (TLBIDX.NE / INDEX) in M, so cycle 2 keeps the next instruction
@@ -132,8 +158,8 @@ module c7bexu_ecl (
    // CSR instructions stall IFU for 2 cycles only,
    // but complete execution within the main pipeline.
    // tlb do not write rf, so no need to stall reg_mw
-   assign stall_ifu = lsu_stall_ifu | csr_stall_ifu | div_stall_ifu | tlb_stall_ifu;
+   assign stall_ifu = lsu_stall_ifu | csr_stall_ifu | div_stall_ifu | mul_stall_ifu | tlb_stall_ifu;
    //assign stall_reg_mw = lsu_stall_reg_mw | csr_stall_reg_mw;
-   assign stall_reg_mw = lsu_stall_reg_mw | div_stall_reg_mw;
+   assign stall_reg_mw = lsu_stall_reg_mw | div_stall_reg_mw | mul_stall_reg_mw;
 
 endmodule

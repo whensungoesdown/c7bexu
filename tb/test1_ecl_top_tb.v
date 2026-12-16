@@ -41,6 +41,8 @@ reg lsu_wr_fin_ls3;
 reg csr_vld_e;
 reg div_vld_e;
 reg div_complete_m;
+reg mul_vld_e;
+reg mul_complete_m;
 reg tlb_vld_e;
 
 // Signals for dbar/ibar/sc
@@ -63,6 +65,8 @@ c7bexu_ecl dut (
     .csr_vld_e(csr_vld_e),
     .div_vld_e(div_vld_e),
     .div_complete_m(div_complete_m),
+    .mul_vld_e(mul_vld_e),
+    .mul_complete_m(mul_complete_m),
     .lsu_ecl_ibar_fin_e(lsu_ecl_ibar_fin_e),
     .lsu_ecl_dbar_fin_e(lsu_ecl_dbar_fin_e),
     .lsu_ecl_sc_fin_e(lsu_ecl_sc_fin_e),
@@ -84,6 +88,8 @@ begin
     csr_vld_e = 0;
     div_vld_e = 0;
     div_complete_m = 0;
+    mul_vld_e = 0;
+    mul_complete_m = 0;
     lsu_ecl_ibar_fin_e = 0;
     lsu_ecl_dbar_fin_e = 0;
     lsu_ecl_sc_fin_e = 0;
@@ -263,6 +269,44 @@ end
 endtask
 
 // ===========================================
+// Test Case 8: MUL Operation Triggers Two-Cycle Stall
+// ===========================================
+task test_mul_stall;
+integer errs;
+begin
+    $display("[%0t] Test 8: MUL stall", $time);
+    test_count = test_count + 1;
+    errs = 0;
+    init_signals;
+    repeat (2) @(negedge clk);
+    mul_vld_e = 1;
+    #1;
+    // cycle 0 (E): stall_ifu asserted, M/W still move
+    if (stall_ifu !== 1'b1 || stall_reg_mw !== 1'b0) errs = errs + 1;
+    @(negedge clk);
+    mul_vld_e = 0;
+    #1;
+    // cycle 1: multiplier running, stall_ifu and stall_reg_mw both asserted
+    if (stall_ifu !== 1'b1 || stall_reg_mw !== 1'b1) errs = errs + 1;
+    // cycle 2: mul_complete_m high, stalls released, result captured
+    mul_complete_m = 1;
+    #1;
+    if (stall_ifu !== 1'b0 || stall_reg_mw !== 1'b0) errs = errs + 1;
+    @(negedge clk);
+    mul_complete_m = 0;
+    #1;
+    if (stall_ifu !== 1'b0 || stall_reg_mw !== 1'b0) errs = errs + 1;
+    if (errs == 0) begin
+        $display("Test 8: MUL stall  -> PASS");
+        pass_count = pass_count + 1;
+    end else begin
+        $display("Test 8: MUL stall  -> FAIL (%0d errors)", errs);
+        fail_count = fail_count + 1;
+    end
+end
+endtask
+
+// ===========================================
 // Main Test Sequence
 // ===========================================
 initial begin
@@ -280,6 +324,7 @@ initial begin
     test_lsu_normal_end;
     test_lsu_sc_fin_end;
     test_tlb_stall;
+    test_mul_stall;
 
     // Display test summary
     #10;

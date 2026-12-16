@@ -39,7 +39,7 @@ the IFU from W.
 | File | Module | Purpose |
 |---|---|---|
 | `rtl/c7bexu.v` | `c7bexu` | Top: pipeline registers, issue, flush, exception merge, result mux, TLB op decode |
-| `rtl/c7bexu_ecl.v` | `c7bexu_ecl` | Stall control: LSU, DIV, CSR, TLB stalls |
+| `rtl/c7bexu_ecl.v` | `c7bexu_ecl` | Stall control: LSU, DIV, MUL, CSR, TLB stalls |
 | `rtl/c7bexu_byp.v` | `c7bexu_byp` | Operand bypass muxes for rs1 and rs2 |
 | `rtl/c7bexu_byplog.v` | `c7bexu_byplog` | Bypass select for one operand |
 | `rtl/c7bexu_rf.v` | `c7bexu_rf` | 32 x 32-bit register file (port 0 reads, write port 1 used) |
@@ -48,7 +48,7 @@ the IFU from W.
 | `rtl/intr_sync_delay.v` | `intr_sync_delay` | Alternative synchronizer; in the filelist, not instantiated |
 | `rtl/random.v` | `random` | 5-bit free-running counter, TLBFILL index |
 | `../alu.v`, `../branch.v` | `alu`, `branch` | Combinational ALU and branch unit |
-| `../mul64x64.v`, `../div.v` | `mul64x64`, `div` | Multiplier (result at M), iterative divider |
+| `../mul.v`, `../div.v` | `mul`, `div` | Pipelined 32x32 multiplier (2-cycle stall, result at M), iterative divider |
 
 The LSU (`c7blsu`, with the DTLB) and the CSR file (`c7bcsr`) are
 instantiated inside c7bexu.
@@ -101,7 +101,7 @@ Operands:
 |---|---|
 | ALU | a = `alu_a_pc_e ? pc_e : rs1`, b = `alu_b_imm_e ? imm_shifted_e : rs2` |
 | BRU | rs1, rs2, `pc_e`, `bru_offset_e` |
-| MUL | `{32'b0, rs1}`, `{32'b0, rs2}` |
+| MUL | rs1, rs2 (captured by `mul` at the end of E) |
 | DIV | x = rs1, y = rs2 (latched by `div` on start) |
 | LSU | base = rs1, offset = `lsu_double_read_e ? rs2 : imm_shifted_e`, wdata = rs2 |
 | CSR | wdata = rs2, mask = `csr_xchg_e ? rs1 : 32'hFFFFFFFF` |
@@ -120,8 +120,8 @@ use_rf = ~use_m & ~use_w;
 Priority is M, then W, then the value read at D. The RF read port
 forwards its own write port (`wen1 && raddr == waddr1`), which covers a
 producer in W and a consumer in D. So any result can be used by the
-next instruction without an interlock. Loads and DIV do not need one
-because the IFU is stalled until their result is in M.
+next instruction without an interlock. Loads, DIV and MUL do not need
+one because the IFU is stalled until their result is in M.
 
 `rd_m` and `wen_m` have a reset because the bypass compare uses them.
 `exc_vld_e` forces `rd_m` and `wen_m` to 0.
@@ -159,6 +159,7 @@ exception case). Reads of r0 return 0.
 |---|---|---|---|---|
 | LSU | `lsu_vld_e` | `lsu_end` | `~lsu_end & (lsu_vld_e \| lsu_stall_q)` | `lsu_stall_q & ~lsu_end` |
 | DIV | `div_vld_e` | `div_complete_m` | `~div_end & (div_vld_e \| div_stall_q)` | `div_stall_q & ~div_end` |
+| MUL | `mul_vld_e` | `mul_complete_m` (`mul_done`) | `~mul_end & (mul_vld_e \| mul_stall_q)` (2 cycles) | `mul_stall_q & ~mul_end` |
 | CSR | `csr_vld_e` | fixed | `csr_vld_e \| csr_stall_q` (2 cycles) | - |
 | TLB | `tlb_vld_e` | fixed | `tlb_vld_e \| tlb_stall_q` (2 cycles) | - |
 
@@ -180,7 +181,7 @@ stall_q        : __-----_
 stall_reg_mw   : __-----_      (= stall_q & ~end)
 ```
 
-- In the begin cycle `stall_reg_mw` is still 0, so the LSU/DIV
+- In the begin cycle `stall_reg_mw` is still 0, so the LSU/DIV/MUL
   instruction moves to M and the older one to W.
 - In the end cycle both stalls are 0: M/W move and the IFU may present
   the next instruction.
@@ -436,6 +437,31 @@ stall_reg_mw     0      1      1      1      0
 
 `stall_ifu` is 1 for 35 cycles (0-34).
 
+### Timeline: MUL
+
+MUL writes r1, I2 reads r1. `mul` captures the operands at the end
+of E, registers the partial products at the end of cycle 1, and
+presents the result in cycle 2 with `mul_done` high.
+
+```
+cycle            0      1      2      3      4
+D                I2     I2     I2
+E                MUL                  I2
+M                       MUL    MUL           I2
+W                              MUL
+mul_done         0      0      1      0      0
+stall_ifu        1      1      0
+stall_reg_mw     0      1      0
+```
+
+- 0: `mul_vld_e` = 1; operands are captured at the end of the cycle,
+  `mul_vld_m` moves to M.
+- 1: four 17x17 partial products, registered at the end of the cycle;
+  M/W are held (`stall_reg_mw`).
+- 2: `mul_done` = 1, `rd_data_m` = `mul_res_m`; stalls are 0, so M/W
+  move (result into W) and I2 is issued.
+- 3: I2 in E takes `rd_data_w`.
+
 ## Notes / limitations
 
 - **Bus error.** `lsu_except_buserr_ls3` ends the LSU stall in the same
@@ -471,10 +497,16 @@ stall_reg_mw     0      1      1      1      0
   ADEM.
 - **DIV cycle count.** The DIV stall is 35 cycles; the comments say 32
   (c7bexu_ecl.v:85) and 34 (div.v:1).
-- **MUL.** The `mul64x64` handshake is not used: `ex2_allowin` and
-  `ex1/ex2_readygo` are 1, `mul_validout` and `mul_ready` are open, and
-  the operands are zero-extended to 64 bits (c7bexu.v:652-675). The
-  result is always taken at M.
+- **MUL.** `mul` is a pipelined 32x32 multiplier: it captures the
+  32-bit operands at the end of E, computes four 17x17 signed partial
+  products in DSP blocks, sums them and selects the result. `mul_done`
+  (`mul_complete_m`) is high two cycles after E, when `mul_res_m` is
+  valid; `c7bexu_ecl` stalls like DIV, and `stall_iq` in `c7bifu`
+  includes `ifu_exu_mul_vld_d`. `mul_short` selects the low or high
+  word of the 64-bit product, sign-extended. With `mul_short` = 0 the
+  full 64-bit product is returned; `mul64` with `mul_hi` returns the
+  high 64 bits of the sign/zero-extended 64x64 product. There is no
+  true 64x64 multiply (operands are 32-bit).
 - **Unused.** `lsu_except_ecc_ls3` is not used in `c7bexu_ecl`
   (c7bexu_ecl.v:11). `pic` outputs `intr_sync` and `pic_csr_ext_intr`
   and `intr_sync` output `intr_pulse` are not used. `intr_sync_delay` is
